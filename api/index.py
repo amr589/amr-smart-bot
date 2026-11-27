@@ -325,6 +325,12 @@ class VercelRewriteFix:
         self.app = app
 
     def __call__(self, environ, start_response):
+        print(
+            f"[VercelRewriteFix] in PATH_INFO={environ.get('PATH_INFO')!r} "
+            f"QUERY_STRING={environ.get('QUERY_STRING')!r} "
+            f"SCRIPT_NAME={environ.get('SCRIPT_NAME')!r}",
+            flush=True,
+        )
         query = environ.get("QUERY_STRING", "")
         for pair in query.split("&"):
             if pair.startswith("__path="):
@@ -334,6 +340,10 @@ class VercelRewriteFix:
                 if original.startswith("/"):
                     environ["PATH_INFO"] = original
                 break
+        print(
+            f"[VercelRewriteFix] out PATH_INFO={environ.get('PATH_INFO')!r}",
+            flush=True,
+        )
         return self.app(environ, start_response)
 
 
