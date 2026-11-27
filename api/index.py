@@ -306,17 +306,18 @@ def delete_webhook():
     return jsonify({"telegram": tg("deleteWebhook")})
 
 
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "10000"))
-    app.run(host="0.0.0.0", port=port)
-
-
 # ---------------------------------------------------------
 # Vercel routing fix: Vercel rewrites every request to
 # /api/index, so Flask would only ever see PATH_INFO=/api/index
 # and answer 404 for all routes. vercel.json smuggles the
 # original path in as ?__path=/..., and this WSGI middleware
 # restores it before Flask routing runs.
+#
+# IMPORTANT: this MUST be installed BEFORE the
+# `if __name__ == "__main__": app.run(...)` block below,
+# because on Vercel the file runs as __main__ and app.run()
+# (the Werkzeug dev server) blocks forever -- anything
+# defined after it never executes.
 # ---------------------------------------------------------
 
 
@@ -348,3 +349,8 @@ class VercelRewriteFix:
 
 
 app.wsgi_app = VercelRewriteFix(app.wsgi_app)
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "10000"))
+    app.run(host="0.0.0.0", port=port)
