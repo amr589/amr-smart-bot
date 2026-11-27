@@ -306,6 +306,33 @@ def delete_webhook():
     return jsonify({"telegram": tg("deleteWebhook")})
 
 
+@app.route("/api/index", methods=["GET", "POST"])
+def vercel_entry():
+    """Fallback entrypoint for Vercel: every request is rewritten to
+    /api/index, so Flask sees exactly this path when the WSGI
+    middleware above did not restore the original one. Dispatch on
+    the original path carried in the __path query parameter
+    (set by vercel.json) instead of relying on PATH_INFO."""
+    original = request.args.get("__path", "/")
+    if request.method == "POST":
+        if original == "/webhook":
+            update = request.get_json(silent=True) or {}
+            message = update.get("message") or update.get("edited_message") or {}
+            chat = message.get("chat") or {}
+            chat_id = chat.get("id")
+            if chat_id is not None:
+                handle_message(chat_id, message.get("text", ""))
+            return jsonify({"ok": True})
+        return jsonify({"ok": False, "error": "not found"}), 404
+    if original == "/":
+        return health()
+    if original == "/set-webhook":
+        return set_webhook_route()
+    if original == "/delete-webhook":
+        return delete_webhook()
+    return jsonify({"ok": False, "error": "not found"}), 404
+
+
 # ---------------------------------------------------------
 # Vercel routing fix: Vercel rewrites every request to
 # /api/index, so Flask would only ever see PATH_INFO=/api/index
