@@ -309,3 +309,32 @@ def delete_webhook():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "10000"))
     app.run(host="0.0.0.0", port=port)
+
+
+# ---------------------------------------------------------
+# Vercel routing fix: Vercel rewrites every request to
+# /api/index, so Flask would only ever see PATH_INFO=/api/index
+# and answer 404 for all routes. vercel.json smuggles the
+# original path in as ?__path=/..., and this WSGI middleware
+# restores it before Flask routing runs.
+# ---------------------------------------------------------
+
+
+class VercelRewriteFix:
+    def __init__(self, app):
+        self.app = app
+
+    def __call__(self, environ, start_response):
+        query = environ.get("QUERY_STRING", "")
+        for pair in query.split("&"):
+            if pair.startswith("__path="):
+                from urllib.parse import unquote
+
+                original = unquote(pair[len("__path="):])
+                if original.startswith("/"):
+                    environ["PATH_INFO"] = original
+                break
+        return self.app(environ, start_response)
+
+
+app.wsgi_app = VercelRewriteFix(app.wsgi_app)
